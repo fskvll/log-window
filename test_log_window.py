@@ -1,0 +1,47 @@
+import subprocess
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from log_window import busiest, parse
+
+
+ROOT = Path(__file__).parent
+
+
+class LogWindowTests(unittest.TestCase):
+    def test_sample(self):
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "examples/access.txt"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(run.stdout, (
+            "2026-12-23 10:04:59 to 2026-12-23 10:09:59 UTC\n"
+            "Requests: 4\n"
+            "5xx responses: 2\n"
+        ))
+        self.assertEqual(run.stderr, "Skipped malformed lines: 1\n")
+
+    def test_unsorted_and_expired_errors(self):
+        def at(minute):
+            return datetime(2026, 12, 23, 10, minute, tzinfo=timezone.utc)
+
+        events = [(at(7), True), (at(0), True), (at(5), False), (at(5), False)]
+        self.assertEqual(busiest(events), (at(5), 3, 1))
+
+    def test_combined_log_with_offset(self):
+        line = '192.0.2.1 - - [01/Jan/2027:00:02:00 +0100] "GET / HTTP/1.1" 500 - "-" "test"'
+        self.assertEqual(parse(line), (datetime(2026, 12, 31, 23, 2, tzinfo=timezone.utc), True))
+
+    def test_invalid_date(self):
+        self.assertIsNone(parse('192.0.2.1 - - [32/Dec/2026:01:00:00 +0000] "GET / HTTP/1.1" 200 0'))
+
+    def test_no_requests(self):
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "-"], cwd=ROOT,
+            input="broken\n", capture_output=True, text=True,
+        )
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("No valid requests found.", run.stderr)
