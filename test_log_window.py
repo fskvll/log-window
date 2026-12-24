@@ -23,6 +23,20 @@ class LogWindowTests(unittest.TestCase):
         ))
         self.assertEqual(run.stderr, "Skipped malformed lines: 1\n")
 
+    def test_piped_api_requests(self):
+        lines = (ROOT / "examples/access.txt").read_text().splitlines(keepends=True)
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "-"], cwd=ROOT,
+            input="".join(line for line in lines if " /api/" in line),
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(run.stdout, (
+            "2026-12-23 10:05:01 to 2026-12-23 10:10:01 UTC\n"
+            "Requests: 2\n"
+            "5xx responses: 2\n"
+        ))
+        self.assertEqual(run.stderr, "")
+
     def test_unsorted_and_expired_errors(self):
         def at(minute):
             return datetime(2026, 12, 23, 10, minute, tzinfo=timezone.utc)

@@ -18,8 +18,17 @@ keeps going. The request at 10:09:59 falls exactly five minutes after the
 first one, so it belongs to the next window. Both windows have four
 requests. The earlier one wins ties.
 
-Pass a file in common or combined log format, or use `-` to read from stdin.
-The script sorts timestamps in memory and checks a rolling window starting
-at each request. It exits with code 1 if there are no valid requests.
+Use `-` to read from a pipe. To check just the API requests in the sample:
+
+```sh
+grep ' /api/' examples/access.txt | python3 log_window.py -
+```
+
+Both requests failed, one with a 503 and one with a 502. The busiest
+window now starts at 10:05:01 UTC.
+
+The script reads common or combined logs, sorts timestamps in memory and
+checks a rolling window starting at each request. It exits with code 1
+if there are no valid requests.
 
 Run the tests with `python3 -m unittest`.
