@@ -37,6 +37,25 @@ class LogWindowTests(unittest.TestCase):
         ))
         self.assertEqual(run.stderr, "")
 
+    def test_window_across_new_year(self):
+        log = (
+            '192.0.2.1 - - [31/Dec/2026:23:58:00 +0000] "GET / HTTP/1.1" 503 84\n'
+            '192.0.2.2 - - [31/Dec/2026:23:59:59 +0000] "GET / HTTP/1.1" 200 120\n'
+            '192.0.2.3 - - [01/Jan/2027:00:00:00 +0000] "GET / HTTP/1.1" 502 70\n'
+            '192.0.2.4 - - [01/Jan/2027:00:02:59 +0000] "GET / HTTP/1.1" 200 120\n'
+            '192.0.2.5 - - [01/Jan/2027:00:03:00 +0000] "GET / HTTP/1.1" 200 120\n'
+        )
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "-"], cwd=ROOT,
+            input=log, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(run.stdout, (
+            "2026-12-31 23:58:00 to 2027-01-01 00:03:00 UTC\n"
+            "Requests: 4\n"
+            "5xx responses: 2\n"
+        ))
+        self.assertEqual(run.stderr, "")
+
     def test_unsorted_and_expired_errors(self):
         def at(minute):
             return datetime(2026, 12, 23, 10, minute, tzinfo=timezone.utc)
