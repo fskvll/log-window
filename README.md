@@ -16,7 +16,8 @@ Requests: 4
 The sample has one malformed line. The script reports it on stderr and
 keeps going. The request at 10:09:59 falls exactly five minutes after the
 first one, so it belongs to the next window. Both windows have four
-requests. The earlier one wins ties.
+requests. The earlier one wins ties. All timestamps are converted to UTC,
+so a window can span midnight or a change of year.
 
 Use `-` to read from a pipe. To check just the API requests in the sample:
 
@@ -30,5 +31,11 @@ window now starts at 10:05:01 UTC.
 The script reads common or combined logs, sorts timestamps in memory and
 checks a rolling window starting at each request. It exits with code 1
 if there are no valid requests.
+
+The tool loads valid requests into memory before sorting them. For large
+logs, filter the input first or use a smaller log file.
+
+Exit codes: `0` for a successful report, `1` for no valid requests, and
+`2` for command-line errors. A 5xx response does not itself change the exit code.
 
 Run the tests with `python3 -m unittest`.
