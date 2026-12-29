@@ -28,6 +28,18 @@ grep ' /api/' examples/access.txt | python3 log_window.py -
 Both requests failed, one with a 503 and one with a 502. The busiest
 window now starts at 10:05:01 UTC.
 
+Use `--by-path` to see which paths returned 5xx responses, or `--json`
+to include the same counts in a JSON report.
+
+```sh
+python3 log_window.py --by-path examples/access.txt
+python3 log_window.py --json examples/access.txt
+```
+
+The sample has two failures on `/api/items`. Query strings are stripped
+before counting, so `/api/items?page=2` counts toward the same path.
+Requests without a usable path appear under `(unknown)`.
+
 The script reads common or combined logs, sorts timestamps in memory and
 checks a rolling window starting at each request. It exits with code 1
 if there are no valid requests.

@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import unittest
@@ -11,6 +12,56 @@ ROOT = Path(__file__).parent
 
 
 class LogWindowTests(unittest.TestCase):
+    def test_errors_by_path_in_busiest_window(self):
+        log = (
+            '192.0.2.1 - - [23/Dec/2026:10:01:00 +0000] "GET /items?token=dummy-token HTTP/1.1" 503 84\n'
+            '192.0.2.1 - - [23/Dec/2026:09:55:00 +0000] "GET /old HTTP/1.1" 500 84\n'
+            '192.0.2.1 - - [23/Dec/2026:10:00:00 +0000] "GET /ok HTTP/1.1" 499 84\n'
+            '192.0.2.1 - - [23/Dec/2026:10:02:00 +0000] "POST /items?page=2 HTTP/1.1" 500 84\n'
+            '192.0.2.1 - - [23/Dec/2026:10:04:59 +0000] "GET /cart HTTP/1.1" 599 84\n'
+            '192.0.2.1 - - [23/Dec/2026:10:05:00 +0000] "GET /next HTTP/1.1" 502 84\n'
+            'broken?token=dummy-token\n'
+        )
+        for flag in ("--json", "--by-path"):
+            with self.subTest(flag=flag):
+                run = subprocess.run(
+                    [sys.executable, "log_window.py", flag, "-"], cwd=ROOT,
+                    input=log, capture_output=True, text=True, check=True,
+                )
+                self.assertNotIn("dummy-token", run.stdout + run.stderr)
+                self.assertEqual(run.stderr, "Skipped malformed lines: 1\n")
+                if flag == "--json":
+                    self.assertEqual(json.loads(run.stdout), {
+                        "start": "2026-12-23T10:00:00Z",
+                        "end": "2026-12-23T10:05:00Z",
+                        "requests": 4,
+                        "errors_5xx": 3,
+                        "errors_by_path": {"/items": 2, "/cart": 1},
+                    })
+                else:
+                    self.assertTrue(run.stdout.endswith("5xx responses: 3\n  2 /items\n  1 /cart\n"))
+
+    def test_json_without_errors(self):
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "--json", "-"], cwd=ROOT,
+            input='192.0.2.1 - - [01/Jan/2027:00:00:00 +0000] "GET / HTTP/1.1" 200 12\n',
+            capture_output=True, text=True, check=True,
+        )
+        report = json.loads(run.stdout)
+        self.assertEqual(report["errors_5xx"], 0)
+        self.assertEqual(report["errors_by_path"], {})
+
+    def test_absolute_url_and_missing_request(self):
+        log = (
+            '192.0.2.1 - - [01/Jan/2027:00:00:00 +0000] "GET https://example.org/a?x=1 HTTP/1.1" 500 - "-" "test"\n'
+            '192.0.2.2 - - [01/Jan/2027:00:00:00 +0000] "-" 502 70\n'
+        )
+        run = subprocess.run(
+            [sys.executable, "log_window.py", "--json", "-"], cwd=ROOT,
+            input=log, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(json.loads(run.stdout)["errors_by_path"], {"/a": 1, "(unknown)": 1})
+
     def test_sample(self):
         run = subprocess.run(
             [sys.executable, "log_window.py", "examples/access.txt"],
